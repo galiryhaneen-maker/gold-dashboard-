@@ -64,7 +64,7 @@ if st.button("🔄 تحديث", use_container_width=True):
 st.caption("اخر تحديث: " + datetime.now().strftime("%H:%M:%S"))
 price, change = get_gold_price()
 
-st.title("🥇 Gold Pro V3 - تحليل الذهب | أبو صلاح Method")
+st.title("🥇 Gold Pro V3 - تحليل الذهب الذكي")
 if price:
     color = "#00c853" if change >= 0 else "#ff1744"
     bg = "#e8fdf0" if change >= 0 else "#ffebee"
@@ -80,14 +80,13 @@ if price:
 else:
     st.error("ما قدرنا نجيب السعر اللحظي - جرب تحديث بعد 30 ثانية")
 
-# ===== الأرقام التاريخية - من محاضرات أبو صلاح =====
+# ===== الأرقام التاريخية =====
 HIST_NUMBERS = [23, 28, 33, 35, 43, 45, 48, 53, 58, 59, 64, 65, 68, 72, 78, 80, 85, 95]
 if price:
     last_two = int(round(price % 100))
-    # أقرب رقم تاريخي
     nearest = min(HIST_NUMBERS, key=lambda x: abs(x - last_two))
     dist = abs(nearest - last_two)
-    st.subheader("🔢 الأرقام التاريخية - أبو صلاح")
+    st.subheader("🔢 الأرقام التاريخية")
     if dist <= 3:
         st.warning(f"⚠️ انت قريب من رقم تاريخي: **{nearest}** | انت الآن عند **{last_two}** | الفرق {dist}$ فقط - انتظر الإغلاق ولا تدخل وسط الشمعة")
     else:
@@ -128,9 +127,9 @@ elif news_score == "سلبي":
     st.error(f"مجموع الاخبار: {news_score} - تدعم الهبوط 🔴")
 else:
     st.info(f"مجموع الاخبار: {news_score} - محايدة ⚪")
-st.caption("حسب منهج أبو صلاح: الخبر = ضخ سيولة. لا تدخل على الدقيقة وقت الخبر، انتظر تشكل على 15M أو 1H.")
+st.caption("الخبر = ضخ سيولة. لا تدخل على الدقيقة وقت الخبر، انتظر تشكل على 15M أو 1H.")
 
-# ===== حاسبة الخطة - جديدة V3 =====
+# ===== حاسبة الخطة =====
 st.subheader("📋 حاسبة الخطة - قبل ما تدخل")
 col_p1, col_p2, col_p3 = st.columns(3)
 balance = col_p1.number_input("رصيدك $", value=1000, min_value=10)
@@ -174,7 +173,7 @@ def analyze_tf(per, inter, news_score_val, risk_money_val):
         if atr == 0 or pd.isna(atr):
             atr = last * 0.001
 
-        # ===== قراءة الشموع على طريقة أبو صلاح - V3 =====
+        # ===== قراءة الشموع - V3 =====
         c0_o = float(open_p.iloc[-1]); c0_c = float(close.iloc[-1]); c0_h = float(high.iloc[-1]); c0_l = float(low.iloc[-1])
         c1_o = float(open_p.iloc[-2]); c1_c = float(close.iloc[-2])
         c2_o = float(open_p.iloc[-3]); c2_c = float(close.iloc[-3])
@@ -183,23 +182,16 @@ def analyze_tf(per, inter, news_score_val, risk_money_val):
         if range0 == 0:
             range0 = 0.01
         up_wick = c0_h - max(c0_o, c0_c); low_wick = min(c0_o, c0_c) - c0_l
-
-        # 1. قوة الشمعة: هل شمعة وحدة أكلت 3 يلي قبلها؟
         body1 = abs(c1_c - c1_o); body2 = abs(c2_c - c2_o); body3 = abs(c3_c - c3_o)
         strong_bear = (c0_c < c0_o) and (body0 > (body1 + body2 + body3) * 0.8)
         strong_bull = (c0_c > c0_o) and (body0 > (body1 + body2 + body3) * 0.8)
-
-        # 2. كسر الذيل والإغلاق تحته / احترام
         prev_low = float(low.iloc[-2]); prev_high = float(high.iloc[-2])
         broke_low_close = (c0_l < prev_low) and (c0_c < prev_low)
         broke_high_close = (c0_h > prev_high) and (c0_c > prev_high)
         respected_low = (c0_l < prev_low) and (c0_c > prev_low)
-
-        # 3. هيكلية: قمة أدنى من يلي قبلها؟
         h0 = float(high.iloc[-1]); h1 = float(high.iloc[-2]); h2 = float(high.iloc[-3])
         lower_high = (h0 < h1) and (h1 < h2)
         higher_low = (float(low.iloc[-1]) > float(low.iloc[-2]) > float(low.iloc[-3]))
-
         pattern = "بدون نمط"
         pscore = 0
         candle_note = ""
@@ -221,7 +213,6 @@ def analyze_tf(per, inter, news_score_val, risk_money_val):
             pattern = "شهاب"; pscore = -1.5; candle_note = "شهاب - ذيل علوي طويل"
         elif body0 < range0 * 0.1:
             pattern = "دوجي"; pscore = 0; candle_note = "دوجي - حيرة"
-
         if broke_low_close:
             candle_note += " + كسر ذيل وأغلق تحته = مكمل هبوط"
             pscore -= 1.0
@@ -234,7 +225,6 @@ def analyze_tf(per, inter, news_score_val, risk_money_val):
         if higher_low:
             candle_note += " + قاع أعلى = ترند صاعد مؤكد"
             pscore += 0.5
-
         swing_low = float(low.tail(10).min()); swing_high = float(high.tail(10).max())
         score = pscore + (1.5 if rsi_last < 30 else -1.5 if rsi_last > 70 else 0) + (1 if news_score_val == "ايجابي" else -1 if news_score_val == "سلبي" else 0) + (0.5 if last > ma20 else -0.5)
         direction = "شراء BUY" if score >= 1 else "بيع SELL" if score <= -1 else "انتظار WAIT"
@@ -367,8 +357,8 @@ calc_profit = abs(calc_tp - calc_entry) * 100 * calc_lot
 calc_loss = abs(calc_entry - calc_sl) * 100 * calc_lot
 st.success(f"ربح الهدف: {round(calc_profit, 2)} $ | خسارة الستوب: {round(calc_loss, 2)} $ | نسبة ربح/خسارة: {round(calc_profit/max(calc_loss,0.01),2)}")
 
-# ===== Checklist أبو صلاح =====
-st.subheader("✅ Checklist أبو صلاح - قبل ما تدخل")
+# ===== Checklist =====
+st.subheader("✅ Checklist - قبل ما تدخل")
 st.markdown("""
 - [ ] حددت هدف اليوم وحد الخسارة؟ إذا جبت الهدف وقف.
 - [ ] شفت Daily أولاً؟ مو بلشت من الدقيقة.
@@ -380,4 +370,4 @@ st.markdown("""
 - [ ] هل اللوت من المربح مو من رأس المال؟
 """)
 
-st.caption("⚠️ تنبيه: هاد التطبيق للمساعدة بالتحليل فقط، مو نصيحة مالية. الأرقام التاريخية وقراءة الشموع هي منهج المتداول في المحاضرات، مو ضمان نجاح. دايماً التزم بإدارة رأس المال.")
+st.caption("⚠️ تنبيه: هاد التطبيق للمساعدة بالتحليل فقط، مو نصيحة مالية، مو ضمان نجاح. دايماً التزم بإدارة رأس المال.")
