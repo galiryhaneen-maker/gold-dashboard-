@@ -6,7 +6,7 @@ import requests
 import plotly.graph_objects as go
 from datetime import datetime
 
-st.set_page_config(page_title="Gold Pro V3.3", layout="wide", page_icon="🥇")
+st.set_page_config(page_title="Gold Pro V3.4", layout="wide", page_icon="🥇")
 
 st.markdown("""
 <style>
@@ -22,7 +22,7 @@ PASSWORD = "gold2026"
 if "auth" not in st.session_state:
     st.session_state.auth = False
 if not st.session_state.auth:
-    st.title("🥇 Gold Pro V3.3")
+    st.title("🥇 Gold Pro V3.4")
     pw = st.text_input("كلمة السر", type="password")
     if st.button("دخول"):
         if pw == PASSWORD:
@@ -32,18 +32,23 @@ if not st.session_state.auth:
             st.error("كلمة السر غلط")
     st.stop()
 
-# ================= جلب البيانات - مع Fallback =================
+# ================= جلب البيانات - فقط ذهب حقيقي =================
+# ممنوع GOLD - هاد سهم شركة مو ذهب
+TICKERS = ["GC=F", "XAUUSD=X"]
+
 @st.cache_data(ttl=60)
 def fetch_gold_df(per, inter):
-    # جرب كل التيكرات بالترتيب - أول واحد بيشتغل بناخده
-    for ticker in ["GC=F", "XAUUSD=X", "GOLD"]:
+    for ticker in TICKERS:
         try:
             df = yf.download(ticker, period=per, interval=inter, progress=False, auto_adjust=False, prepost=True)
             if df is not None and not df.empty and len(df) >= 20:
                 if isinstance(df.columns, pd.MultiIndex):
                     df.columns = df.columns.get_level_values(0)
                 df = df.dropna()
-                if len(df) >= 20:
+                # فلتر أمان: سعر الذهب لازم يكون بين 1000 و 6000
+                # إذا السعر 39$ يعني جاب سهم غلط - ارفضه
+                last_price = float(df["Close"].iloc[-1])
+                if 1000 < last_price < 6000 and len(df) >= 20:
                     return df, ticker
         except:
             continue
@@ -51,7 +56,6 @@ def fetch_gold_df(per, inter):
 
 @st.cache_data(ttl=15)
 def get_gold_price():
-    # السعر الحي من نفس مصدر التحليل - GC=F أولاً لأنه الأضمن على Streamlit
     try:
         df, tk = fetch_gold_df("1d", "5m")
         if df is not None:
@@ -62,7 +66,9 @@ def get_gold_price():
         pass
     try:
         r = requests.get("https://api.gold-api.com/price/XAU", timeout=5, headers={"User-Agent": "Mozilla/5.0"}).json()
-        return float(r["price"]), float(r.get("change24h", 0)), "SPOT"
+        p = float(r["price"])
+        if 1000 < p < 6000:
+            return p, float(r.get("change24h", 0)), "SPOT"
     except:
         pass
     return None, None, None
@@ -75,7 +81,7 @@ if st.button("🔄 تحديث السعر"):
 st.caption("اخر تحديث: " + datetime.now().strftime("%H:%M:%S"))
 price, change, price_ticker = get_gold_price()
 
-st.title("🥇 Gold Pro V3.3 - تحليل الذهب الذكي")
+st.title("🥇 Gold Pro V3.4 - تحليل الذهب الذكي")
 if price:
     color = "#00c853" if change >= 0 else "#ff1744"
     bg = "#e8fdf0" if change >= 0 else "#ffebee"
@@ -89,7 +95,7 @@ if price:
     </div>
     """, unsafe_allow_html=True)
 else:
-    st.error("ما قدرنا نجيب السعر - Yahoo محظور مؤقتاً، جرب تحديث بعد دقيقة")
+    st.error("⚠️ Yahoo محظور مؤقتاً - لا يوجد سعر صحيح. لا تدخل أي صفقة هلأ. اضغط تحديث بعد دقيقة.")
 
 # ================= الأرقام التاريخية =================
 HIST_NUMBERS = [23, 28, 33, 35, 43, 45, 48, 53, 58, 59, 64, 65, 68, 72, 78, 80, 85, 95]
@@ -170,7 +176,6 @@ def analyze_tf(per, inter, news_score_val, risk_money_val):
         if atr == 0 or pd.isna(atr):
             atr = last * 0.001
         atr = min(atr, last * 0.005)
-
         c0_o = float(open_p.iloc[-1]); c0_c = float(close.iloc[-1]); c0_h = float(high.iloc[-1]); c0_l = float(low.iloc[-1])
         c1_o = float(open_p.iloc[-2]); c1_c = float(close.iloc[-2])
         c2_o = float(open_p.iloc[-3]); c2_c = float(close.iloc[-3])
@@ -188,7 +193,6 @@ def analyze_tf(per, inter, news_score_val, risk_money_val):
         h0 = float(high.iloc[-1]); h1 = float(high.iloc[-2]); h2 = float(high.iloc[-3])
         lower_high = (h0 < h1) and (h1 < h2)
         higher_low = (float(low.iloc[-1]) > float(low.iloc[-2]) > float(low.iloc[-3]))
-
         pattern = "بدون نمط"; pscore = 0; candle_note = ""
         if strong_bear:
             pattern = "قوة بيع - شمعة أكلت 3"; pscore = -2.5; candle_note = "شمعة هابطة قوية أكلت 3 شموع"
@@ -216,10 +220,8 @@ def analyze_tf(per, inter, news_score_val, risk_money_val):
             candle_note += " + RSI متطرف بيع"; pscore -= 1.0
         elif rsi_last > 85:
             candle_note += " + RSI متطرف شراء"; pscore += 1.0
-
         score = pscore + (1.5 if rsi_last < 30 else -1.5 if rsi_last > 70 else 0) + (1 if news_score_val == "ايجابي" else -1 if news_score_val == "سلبي" else 0) + (0.5 if last > ma20 else -0.5)
         direction = "شراء BUY" if score >= 1 else "بيع SELL" if score <= -1 else "انتظار WAIT"
-
         sl_dist = atr * 1.5
         if direction == "شراء BUY":
             sl = last - sl_dist; tp1 = last + sl_dist*1.5; tp2 = last + sl_dist*2.5; tp3 = last + sl_dist*4.0
@@ -227,18 +229,17 @@ def analyze_tf(per, inter, news_score_val, risk_money_val):
             sl = last + sl_dist; tp1 = last - sl_dist*1.5; tp2 = last - sl_dist*2.5; tp3 = last - sl_dist*4.0
         else:
             sl = last - sl_dist; tp1 = last + sl_dist*1.0; tp2 = last + sl_dist*2.0; tp3 = last + sl_dist*3.0
-
         reason_txt = (candle_note + " | ") if candle_note else ""
         reason_txt += ("RSI تشبع بيع + " if rsi_last < 30 else "RSI تشبع شراء + " if rsi_last > 70 else "RSI متوازن + ") + ("اخبار ايجابية + " if news_score_val == "ايجابي" else "اخبار سلبية + " if news_score_val == "سلبي" else "اخبار محايدة + ") + ("فوق MA20" if last > ma20 else "تحت MA20")
         if direction == "انتظار WAIT":
             reason_txt += " = انتظر التشكل"
         lot = max(round(risk_money_val / (sl_dist * 100), 2), 0.01) if sl_dist > 0 else 0.01
         return {"last": last, "rsi": rsi_last, "atr": atr, "pattern": pattern, "direction": direction, "sl": sl, "tp1": tp1, "tp2": tp2, "tp3": tp3, "lot": lot, "reason": reason_txt, "df": df, "score": score, "sl_dist": sl_dist, "ticker": ticker_used}
-    except Exception as e:
+    except Exception:
         return None
 
 def empty_result(last_price):
-    p = last_price if last_price else 3600.0
+    p = last_price if last_price and 1000 < last_price < 6000 else 3600.0
     return {"last": p, "rsi": 50.0, "atr": p*0.001, "pattern": "لا بيانات", "direction": "انتظار WAIT", "sl": p-10, "tp1": p+10, "tp2": p+20, "tp3": p+30, "lot": 0.01, "reason": "Yahoo ما رجع بيانات - جرب تحديث", "df": None, "score": 0, "sl_dist": 10, "ticker": "—"}
 
 # ================= الإشارة =================
@@ -248,8 +249,7 @@ sig_p, sig_i = TF_MAP[sig_tf_choice]
 sig_h1 = analyze_tf(sig_p, sig_i, news_score, risk_money)
 if sig_h1 is None:
     sig_h1 = empty_result(price)
-    st.error("⚠️ Yahoo ما رجع بيانات هلأ - اضغط تحديث بعد دقيقة. هاد مو من الكود، من حظر Yahoo المؤقت على Streamlit.")
-
+    st.error("⚠️ Yahoo ما رجع بيانات هلأ - اضغط تحديث بعد دقيقة.")
 if sig_h1["direction"] != "انتظار WAIT":
     is_buy = sig_h1["direction"] == "شراء BUY"
     bg = "#e8fdf0" if is_buy else "#ffebee"
