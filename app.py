@@ -1,147 +1,150 @@
 import streamlit as st
-import yfinance as yf
-import pandas as pd
+import requests
+from datetime import datetime
 
-st.set_page_config(page_title="العقل المحلل V4 - الذهب", layout="wide")
-st.title("🧠 العقل المحلل V4 - الذهب")
-st.caption("مبني على قواعد المحاضرات: 99% إدارة والتزام، 1% تنفيذ")
+st.set_page_config(page_title="GOLD MIND V4.2 | العقل المحلل", layout="wide", initial_sidebar_state="collapsed")
 
-# --- 1. الحارس النفسي + إدارة رأس المال ---
-st.header("1️⃣ البلان اليومي - على قد لحافك")
-col1, col2, col3 = st.columns(3)
-capital = col1.number_input("رأس مالك $", value=3000)
-daily_target = col2.number_input("هدفك اليومي $", value=100)
-daily_max_loss = col3.number_input("حد خسارتك اليومي $", value=50)
+# ===== تصميم احترافي - أسود وذهبي =====
+st.markdown("""
+<style>
+    .stApp { background-color: #0B0E11; color: white; }
+    .topbar { background: linear-gradient(90deg, #1A1D24, #2A2110); padding: 15px 20px; border-radius: 12px; border: 1px solid #F0B90B; margin-bottom: 15px; display:flex; justify-content: space-between; align-items:center; }
+    .topbar h1 { color: #F0B90B; font-size: 24px; margin:0; }
+    .topbar p { color: #B7BDC6; margin:0; font-size: 13px; }
+    .card { background: #1E2329; border: 1px solid #2B3139; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+    .card h3 { color: #F0B90B; font-size: 15px; margin:0 0 8px 0; }
+    .big-price { font-size: 42px; font-weight: 800; color: white; line-height: 1; }
+    .green { color: #0ECB81; } .red { color: #F6465D; } .gold { color: #F0B90B; }
+    .level-row { display:flex; justify-content:space-between; padding: 8px 0; border-bottom: 1px solid #2B3139; font-size: 14px; }
+    .badge-buy { background:#0ECB81; color:white; padding:6px 14px; border-radius:20px; font-weight:700; }
+    .badge-sell { background:#F6465D; color:white; padding:6px 14px; border-radius:20px; font-weight:700; }
+    .badge-wait { background:#474D57; color:white; padding:6px 14px; border-radius:20px; font-weight:700; }
+    div[data-testid="stButton"] > button { background:#F0B90B; color:black; font-weight:700; border-radius:10px; width:100%; height:45px; border:none; }
+</style>
+""", unsafe_allow_html=True)
 
-profit_today = st.number_input("كم ربحت / خسرت اليوم؟ $ (+ ربح / - خسارة)", value=0)
+# --- السعر اللحظي ---
+def get_price():
+    try:
+        r = requests.get("https://data-asg.goldprice.org/db/XAUUSD.json", timeout=5)
+        d = r.json()['items'][0]
+        return float(d['curr']), float(d['chg']), float(d['open']), float(d['high']), float(d['low'])
+    except:
+        return None, 0, 0, 0, 0
 
-if profit_today >= daily_target:
-    st.error("🛑 وقف فوراً! حققت هدفك. لا تطمع - احذف التطبيق واطلع تمشى. الطمع = مرحلة الدعاء والتمني")
-elif profit_today <= -daily_max_loss:
-    st.error("🛑 وقف! وصلت حد الخسارة اليومي. بكرا يوم جديد. تقبّل الستوب هو صمام الأمان.")
-else:
-    st.success(f"✅ لسه في مجال. باقي للهدف: {daily_target - profit_today}$ | باقي لحد الخسارة: {daily_max_loss + profit_today}$")
+price, chg, open_p, high_p, low_p = get_price()
+if not price:
+    price = st.number_input("السعر مو متوفر - دخله يدوياً", value=4330.0)
+    chg, open_p, high_p, low_p = 0, price, price, price
 
-# حساب اللوت: مخاطرة 1% من رأس المال، ستوب 5$
-risk = capital * 0.01
-lot = round(risk / 50, 2)  # 5$ ستوب = 50$ لكل 0.01 لوت تقريباً
-st.info(f"💰 اللوت المقترح لحسابك: {lot} لوت | مخاطرة 1% = {risk}$ | لا تخاطر من رأس مالك، خاطر من الأرباح فقط")
-
-# --- 2. السعر الحي + الأرقام التاريخية ---
-st.header("2️⃣ قراءة الذهب الحية")
-try:
-    data = yf.download("GC=F", period="1d", interval="15m", progress=False)
-    price = float(data['Close'].iloc[-1])
-    st.metric("سعر الذهب الآن", f"{price:.2f} $")
-except:
-    price = st.number_input("دخل السعر يدوياً", value=2650.0)
-
-# نأخذ آخر رقمين من السعر (الوحدات) لمقارنته مع الأرقام التاريخية
 last_digits = int(round(price)) % 100
-st.write(f"آخر رقمين من السعر: **{last_digits}**")
+chg_color = "green" if chg >= 0 else "red"
+chg_sign = "+" if chg >= 0 else ""
 
+# ===== TOP BAR =====
+st.markdown(f"""
+<div class="topbar">
+    <div><h1>◆ GOLD MIND V4.2</h1><p>العقل المحلل | مبني على قواعد المحاضرات - 99% إدارة، 1% تنفيذ</p></div>
+    <div style="text-align:left"><div style="font-size:12px;color:#B7BDC6">XAU/USD • {datetime.now().strftime('%H:%M:%S')} • LIVE</div>
+    <div style="font-size:12px;color:#0ECB81">● متصل بالسوق</div></div>
+</div>
+""", unsafe_allow_html=True)
+
+# ===== PRICE CARD =====
+col_price, col_stats = st.columns([1.2, 2])
+with col_price:
+    st.markdown(f"""
+    <div class="card">
+        <h3>XAU/USD - GOLD SPOT</h3>
+        <div class="big-price">${price:,.2f}</div>
+        <div class="{chg_color}" style="font-size:18px;font-weight:700;margin-top:8px">{chg_sign}{chg:.2f} $ اليوم</div>
+        <div style="color:#B7BDC6;font-size:13px;margin-top:10px">آخر رقمين: <b style="color:#F0B90B">{last_digits}</b> • هاد يلي بنقارنه مع الأرقام التاريخية</div>
+    </div>
+    """, unsafe_allow_html=True)
+    if st.button("🔄 تحديث السعر اللحظي"):
+        st.rerun()
+
+with col_stats:
+    c1, c2, c3, c4 = st.columns(4)
+    for label, val, col in [("الافتتاح", f"{open_p:,.2f}", c1), ("الأعلى", f"{high_p:,.2f}", c2), ("الأدنى", f"{low_p:,.2f}", c3), ("المدى", f"{high_p-low_p:.2f} $", c4)]:
+        col.markdown(f"""<div class="card" style="text-align:center"><div style="color:#B7BDC6;font-size:12px">{label}</div><div style="font-size:20px;font-weight:700">{val}</div></div>""", unsafe_allow_html=True)
+
+# ===== LEVELS =====
 sell_levels = [72,58,59,28,30,33,80,60,64,65,73,78,85,98]
 buy_levels = [45,21,19,13,95]
+def nearest(levels):
+    rows=[]
+    base=(int(price)//100)*100
+    for lv in levels:
+        for cand in [base+lv, base+100+lv, base-100+lv]:
+            rows.append((cand, cand-price))
+    return sorted(rows, key=lambda x: abs(x[1]))[:4]
 
-near_sell = [x for x in sell_levels if abs(x - last_digits) <= 3]
-near_buy = [x for x in buy_levels if abs(x - last_digits) <= 3]
+sell_rows = nearest(sell_levels)
+buy_rows = nearest(buy_levels)
 
+col_sell, col_buy = st.columns(2)
+with col_sell:
+    html = '<div class="card"><h3>🔴 مناطق البيع - قمم تاريخية</h3>'
+    for p,d in sell_rows:
+        tag = '<span style="background:#F6465D;color:white;padding:2px 8px;border-radius:10px;font-size:11px">قريب!</span>' if abs(d)<5 else ''
+        html += f'<div class="level-row"><span><b>{p:.0f}</b></span><span>{d:+.2f} $ {tag}</span></div>'
+    html += '<div style="color:#B7BDC6;font-size:12px;margin-top:8px">بيع من العرض فقط، لا تبيع من القاع</div></div>'
+    st.markdown(html, unsafe_allow_html=True)
+with col_buy:
+    html = '<div class="card"><h3>🟢 مناطق الشراء - قيعان تاريخية</h3>'
+    for p,d in buy_rows:
+        tag = '<span style="background:#0ECB81;color:white;padding:2px 8px;border-radius:10px;font-size:11px">قريب!</span>' if abs(d)<5 else ''
+        html += f'<div class="level-row"><span><b>{p:.0f}</b></span><span>{d:+.2f} $ {tag}</span></div>'
+    html += '<div style="color:#B7BDC6;font-size:12px;margin-top:8px">شراء من الطلب فقط، لا تشتري من القمة</div></div>'
+    st.markdown(html, unsafe_allow_html=True)
+
+# ===== PLAN + FORMATION =====
+col_plan, col_form = st.columns(2)
+with col_plan:
+    st.markdown('<div class="card"><h3>💰 البلان اليومي - على قد لحافك</h3>', unsafe_allow_html=True)
+    capital = st.number_input("رأس مالك $", value=3000, key="cap")
+    daily_target = st.number_input("هدفك اليومي $", value=100, key="tgt")
+    daily_max_loss = st.number_input("حد خسارتك اليومي $", value=50, key="loss")
+    profit_today = st.number_input("ربح / خسارة اليوم $", value=0, key="prof")
+    if profit_today >= daily_target:
+        st.error("🛑 وقف! حققت هدفك، لا تطمع")
+    elif profit_today <= -daily_max_loss:
+        st.error("🛑 وقف! وصلت حد الخسارة")
+    else:
+        st.success(f"باقي للهدف: {daily_target-profit_today}$")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+with col_form:
+    st.markdown('<div class="card"><h3>📐 التشكل - لا اختراق إلا بعد التشكل</h3>', unsafe_allow_html=True)
+    trend = st.selectbox("ترند 1H؟", ["هابط","صاعد","متذبذب"])
+    formation = st.selectbox("التشكل؟", ["ما في تشكل واضح","قمة أدنى - للبيع","قاع أعلى - للشراء"])
+    close_confirm = st.checkbox("الشمعة أغلقت فوق / تحت الذيل؟")
+    is_news = st.checkbox("في خبر قوي هلأ؟")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+# ===== DECISION =====
 score = 0
-reasons = []
+if abs(sell_rows[0][1])<5 or abs(buy_rows[0][1])<5: score+=2
+if formation != "ما في تشكل واضح": score+=2
+if close_confirm: score+=2
+if is_news: score-=3
 
-if near_sell:
-    score += 2
-    reasons.append(f"📍 قريب من رقم بيع تاريخي: {near_sell}")
-if near_buy:
-    score += 2
-    reasons.append(f"📍 قريب من رقم شراء تاريخي: {near_buy}")
-
-# --- 3. إدخال التشكل يدوياً (لأن العين بتشوفه أحسن من الكود) ---
-st.header("3️⃣ التشكل - لا اختراق إلا بعد التشكل")
-trend = st.selectbox("شو الترند على 1H؟", ["هابط", "صاعد", "متذبذب"])
-formation = st.selectbox("شو التشكل؟", ["ما في تشكل واضح", "قمة أدنى - للبيع", "قاع أعلى - للشراء"])
-close_confirm = st.checkbox("الشمعة أغلقت فوق / تحت الذيل؟ (مو بس لمسته)")
-is_news = st.checkbox("في خبر قوي هلأ؟")
-
-if formation == "قمة أدنى - للبيع":
-    score += 2
-    reasons.append("✅ تشكل قمة أدنى = سيناريو بيع")
-if formation == "قاع أعلى - للشراء":
-    score += 2
-    reasons.append("✅ تشكل قاع أعلى = سيناريو شراء")
-if close_confirm:
-    score += 2
-    reasons.append("✅ إغلاق مؤكد فوق / تحت الذيل")
+st.markdown('<div class="card"><h3>🎯 قرار العقل V4.2</h3>', unsafe_allow_html=True)
+st.write(f"**Score: {score} / 6** • الترند: {trend} • التشكل: {formation}")
 if is_news:
-    score -= 3
-    reasons.append("⚠️ خبر = ضخ سيولة، مو اتجاه - لا تدخل على الدقيقة، استنى 15M و 1H")
-
-# --- 4. القرار + 3 سيناريوهات ---
-st.header("4️⃣ قرار العقل V4")
-for r in reasons:
-    st.write(r)
-
-if is_news:
-    st.warning("⏳ سيناريو الانتظار: في خبر، لا تدخل هلأ. استنى يكتمل التشكل على 15M و 1H.")
-elif score >= 5 and formation == "قمة أدنى - للبيع":
-    st.error(f"🔴 بيع قوي - Score: {score}/6")
-    st.write(f"**الأساسي:** بيع من {price:.2f} | ستوب: {price+5:.2f} | هدف سكالبينغ: {price-3:.2f} | هدف سوينج: {price-12:.2f}")
-    st.write(f"**البديل:** إذا أغلقت شمعة 1H فوق {price+5:.2f} يلتغي البيع ويصير شراء")
-    st.write("**الانتظار:** إذا ما أغلقت الشمعة، لا تدخل")
-elif score >= 5 and formation == "قاع أعلى - للشراء":
-    st.success(f"🟢 شراء قوي - Score: {score}/6")
-    st.write(f"**الأساسي:** شراء من {price:.2f} | ستوب: {price-5:.2f} | هدف سكالبينغ: {price+3:.2f} | هدف سوينج: {price+12:.2f}")
-    st.write(f"**البديل:** إذا أغلقت شمعة 1H تحت {price-5:.2f} يلتغي الشراء ويصير بيع")
-    st.write("**الانتظار:** إذا ما أغلقت الشمعة، لا تدخل")
-elif score >= 3:
-    st.warning(f"🟡 إشارة متوسطة - Score: {score}/6 - ادخل بلوت صغير فقط، أو استنى تأكيد")
+    st.markdown('<span class="badge-wait">⏳ انتظار - خبر</span> &nbsp; خبر = ضخ سيولة مو اتجاه. لا تدخل على الدقيقة، استنى 15M و 1H', unsafe_allow_html=True)
+elif score>=5 and "بيع" in formation:
+    st.markdown('<span class="badge-sell">🔴 بيع قوي</span>', unsafe_allow_html=True)
+    st.write(f"**دخول:** {price:.2f} | **ستوب:** {price+5:.2f} | **هدف سكالبينغ (2-3$):** {price-3:.2f} | **هدف سوينج (10-15$):** {price-12:.2f}")
+    st.write(f"**يلتغي البيع إذا:** أغلقت شمعة 1H فوق {price+5:.2f}")
+elif score>=5 and "شراء" in formation:
+    st.markdown('<span class="badge-buy">🟢 شراء قوي</span>', unsafe_allow_html=True)
+    st.write(f"**دخول:** {price:.2f} | **ستوب:** {price-5:.2f} | **هدف سكالبينغ:** {price+3:.2f} | **هدف سوينج:** {price+12:.2f}")
+    st.write(f"**يلتغي الشراء إذا:** أغلقت شمعة 1H تحت {price-5:.2f}")
+elif score>=3:
+    st.markdown('<span class="badge-wait">🟡 متوسط - لوت صغير</span>', unsafe_allow_html=True)
 else:
-    st.info(f"⚪ لا تدخل - Score: {score}/6 - لا تشتري من القمة، لا تبيع من القاع. استنى السعر يوصل لمنطقة طلب أو عرض.")
-
-st.caption("تذكير روكفلر: قرارك هلأ بيحدد حسابك بعدين. لا تطمع، اسحب أرباحك عند الهدف النهائي.")
-# --- 5. شرح Gemini بالعربي - مجاناً ---
-st.header("5️⃣ شرح العقل بالعربي - Gemini")
-
-import requests
-import json
-
-def ask_gemini(prompt):
-    try:
-        key = st.secrets["GEMINI_API_KEY"]
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={key}"
-        data = {"contents": [{"parts": [{"text": prompt}]}]}
-        r = requests.post(url, json=data, timeout=20)
-        return r.json()['candidates'][0]['content']['parts'][0]['text']
-    except Exception as e:
-        return f"العقل شغال بدون AI هلأ. السبب: {e}"
-
-if st.button("🔮 اشرحلي التحليل بالعربي"):
-    prompt = f"""
-    انت محلل ذهب محترف، بتحكي بالعربي السوري البسيط.
-    قواعدك:
-    - الذهب يحترم الأرقام التاريخية
-    - لا اختراق إلا بعد التشكل: قمة أدنى للبيع، قاع أعلى للشراء
-    - الشمعة لازم تغلق فوق/تحت الذيل، مو بس تلمسه
-    - لا تشتري من القمة، لا تبيع من القاع
-    - الخبر = ضخ سيولة مو اتجاه
-    - 99% إدارة والتزام، 1% تنفيذ
-    - إذا حقق الهدف اليومي، قله يوقف فوراً ولا يطمع
-
-    الوضع الحالي:
-    السعر: {price}
-    الترند على 1H: {trend}
-    التشكل: {formation}
-    إغلاق مؤكد؟ {close_confirm}
-    في خبر؟ {is_news}
-    Score: {score}/6
-    رأس المال: {capital}$، الهدف اليومي: {daily_target}$، الربح اليوم: {profit_today}$
-
-    اشرح بجملة قصيرة وواضحة: شو أعمل هلأ؟ ادخل ولا استنى؟ وليش؟ ومتى بيلتغي التحليل؟
-    لا تعطي وعود بالربح، وخليك حذر.
-    """
-    with st.spinner("العقل عم يفكر..."):
-        answer = ask_gemini(prompt)
-        st.success(answer)
-
-# --- تعديل ملف requirements.txt ---
-# لازم تضيف سطر requests فيه
+    st.markdown('<span class="badge-wait">⚪ لا تدخل</span> &nbsp; استنى السعر يوصل لمنطقة طلب أو عرض', unsafe_allow_html=True)
+st.markdown('</div>', unsafe_allow_html=True)
+st.caption("GOLD MIND V4.2 | قرارك هلأ بيحدد حسابك بعدين. إذا وصلت هدفك، اسحب أرباحك فوراً.") 
