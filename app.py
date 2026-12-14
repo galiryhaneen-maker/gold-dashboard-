@@ -3,9 +3,9 @@ import requests
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
-st.set_page_config(page_title="GOLD MIND V5.0", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="GOLD MIND V5.1", layout="wide", initial_sidebar_state="collapsed")
 
-# ================= CSS احترافي - أسود وذهبي =================
+# ================= CSS =================
 st.markdown("""
 <style>
     .stApp { background-color: #0B0E11; color: white; }
@@ -18,8 +18,6 @@ st.markdown("""
     .green { color: #0ECB81; } .red { color: #F6465D; }
     .level-row { display:flex; justify-content:space-between; padding: 9px 0; border-bottom: 1px solid #2B3139; font-size: 14px; }
     .trade-card { background: #1E2329; border-radius: 12px; padding: 16px; border-top: 4px solid #F0B90B; height: 100%; }
-    .tf-active { background:#F0B90B; color:black; padding:9px 10px; border-radius:20px; font-weight:800; text-align:center; font-size: 13px; }
-    .tf-inactive { background:#2B3139; color:white; padding:9px 10px; border-radius:20px; text-align:center; font-size: 13px; }
     .news-item { padding: 9px 0; border-bottom: 1px solid #2B3139; font-size: 13px; }
     .news-item a { color: white; text-decoration: none; }
     div[data-testid="stButton"] > button { background:#F0B90B; color:black; font-weight:700; border-radius:10px; width:100%; height:46px; border:none; font-size: 15px; }
@@ -27,24 +25,21 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# ================= 1. السعر اللحظي - 3 مصادر =================
+# ================= 1. السعر اللحظي =================
 @st.cache_data(ttl=30)
 def get_live_price():
     headers = {"User-Agent": "Mozilla/5.0"}
-    # 1. Gold-API
     try:
         r = requests.get("https://api.gold-api.com/price/XAU", headers=headers, timeout=6)
         d = r.json()
         if 'price' in d:
             return float(d['price']), float(d.get('change24h', 0)), "Gold-API LIVE"
     except: pass
-    # 2. Yahoo Finance - العقود الآجلة
     try:
         r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/GC=F", headers=headers, timeout=6)
         meta = r.json()['chart']['result'][0]['meta']
         return float(meta['regularMarketPrice']), 0, "Yahoo LIVE"
     except: pass
-    # 3. GoldPrice.org
     try:
         r = requests.get("https://data-asg.goldprice.org/db/XAUUSD.json", timeout=5)
         d = r.json()['items'][0]
@@ -65,7 +60,7 @@ chg_sign = "+" if chg >= 0 else ""
 # ================= TOPBAR =================
 st.markdown(f"""
 <div class="topbar">
-    <div><h1>◆ GOLD MIND V5.0</h1><p>تحليل الذهب - سكالبينغ | سوينج | أخبار</p></div>
+    <div><h1>◆ GOLD MIND V5.1</h1><p>تحليل الذهب - سكالبينغ | سوينج | أخبار</p></div>
     <div style="text-align:left">
         <div style="font-size:12px;color:#B7BDC6">XAU/USD • {datetime.now().strftime('%H:%M:%S')} • {source}</div>
         <div style="font-size:12px;color:#0ECB81">● متصل بالسوق</div>
@@ -73,8 +68,9 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# ================= 2. تحكم الفريمات =================
-st.markdown('<div class="card"><h3>⏱️ تحكم بالفريمات</h3>', unsafe_allow_html=True)
+# ================= 2. تحكم الفريمات - أزرار حقيقية =================
+if "selected_tf" not in st.session_state:
+    st.session_state.selected_tf = "15M"
 
 TF_OPTIONS = ["1M", "5M", "15M", "30M", "1H", "4H", "Daily"]
 TF_MAP = {
@@ -87,21 +83,20 @@ TF_MAP = {
     "Daily": ("1d", "6mo", 15, 10, "استثمار"),
 }
 
-col_sel, col_num = st.columns([2, 1])
-with col_sel:
-    selected_tf = st.selectbox("اختار الفريم الأساسي:", TF_OPTIONS, index=2)
-with col_num:
-    num_candles = st.slider("عدد الشموع بالشارت:", 20, 100, 50)
+st.markdown('<div class="card"><h3>⏱️ تحكم بالفريمات - اكبس على الفريم</h3>', unsafe_allow_html=True)
 
-interval, rng, TP, SL, tf_desc = TF_MAP[selected_tf]
-
-# أزرار الفريمات
 cols = st.columns(len(TF_OPTIONS))
 for i, lbl in enumerate(TF_OPTIONS):
-    active = (lbl == selected_tf)
-    cols[i].markdown(f'<div class="{"tf-active" if active else "tf-inactive"}">{lbl}</div>', unsafe_allow_html=True)
+    is_active = (st.session_state.selected_tf == lbl)
+    btn_label = f"● {lbl}" if is_active else lbl
+    if cols[i].button(btn_label, key=f"tf_btn_{lbl}", use_container_width=True):
+        st.session_state.selected_tf = lbl
+        st.rerun()
 
-# جلب بيانات الشارت
+selected_tf = st.session_state.selected_tf
+interval, rng, TP, SL, tf_desc = TF_MAP[selected_tf]
+num_candles = st.slider("عدد الشموع بالشارت:", 20, 100, 50)
+
 def get_chart(interval, rng):
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
@@ -119,12 +114,12 @@ if len(closes) >= 5:
 else:
     pct_tf, trend_tf = 0, "—"
 
-st.write(f"**الفريم النشط: {selected_tf}** • {tf_desc} • الترند: **{trend_tf}** ({pct_tf:+.2f}%) • هدف الفريم: {TP}$ • ستوب: {SL}$")
+st.write(f"**الفريم النشط هلأ: {selected_tf}** • {tf_desc} • الترند: **{trend_tf}** ({pct_tf:+.2f}%) • هدف الفريم: {TP}$ • ستوب: {SL}$")
 if closes:
     st.line_chart(closes[-num_candles:], height=230)
     st.caption(f"شارت الذهب - فريم {selected_tf} - كل نقطة هي إغلاق شمعة.")
 else:
-    st.info("الشارت غير متوفر هلأ، جرب تحديث الصفحة")
+    st.info(f"الشارت غير متوفر من Yahoo هلأ، بس السعر اللحظي فوق شغال. جرب فريم تاني أو اضغط تحديث.")
 st.markdown('</div>', unsafe_allow_html=True)
 
 # ================= 3. السعر + كل الفريمات =================
@@ -282,4 +277,4 @@ try:
 except:
     st.write("الأخبار غير متوفرة هلأ، جرب تحديث الصفحة")
 
-st.caption("GOLD MIND V5.0 | التداول فيه مخاطرة، التزم بالستوب والبلان اليومي.") 
+st.caption("GOLD MIND V5.1 | التداول فيه مخاطرة، التزم بالستوب والبلان اليومي.") 
